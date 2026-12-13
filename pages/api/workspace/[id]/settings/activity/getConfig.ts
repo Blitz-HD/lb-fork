@@ -38,7 +38,7 @@ export async function handler(req: AuthenticatedRequest, res: NextApiResponse<Da
   res.status(200).send({
     roles,
     currentRole: activityconfig?.role,
-    leaderboardRole: activityconfig?.leaderboardRole,
+    leaderboardRole: activityconfig?.lRole,
     privateServerEnabled: activityconfig?.privateServerEnabled,
     studioEnabled: activityconfig?.studioEnabled,
     workspaceBansEnabled: activityconfig?.workspaceBansEnabled,
