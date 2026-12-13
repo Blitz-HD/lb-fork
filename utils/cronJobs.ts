@@ -31,13 +31,17 @@ export async function initCronJobs() {
       }
     });
 
-    cron.schedule('0 6 * * *', async () => {
-      try {
-        await runActivityReset();
-      } catch (err) {
-        console.error('[CRON][ACTIVITY RESET]', err);
-      }
-    });
+    cron.schedule(
+      '59 23 * * *',
+      async () => {
+        try {
+          await runActivityReset();
+        } catch (err) {
+          console.error('[CRON][ACTIVITY RESET]', err);
+        }
+      },
+      { timezone: 'Europe/London' },
+    );
 
     cron.schedule('*/5 * * * *', async () => {
       try {

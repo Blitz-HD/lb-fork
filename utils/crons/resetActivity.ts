@@ -19,11 +19,13 @@ export async function runActivityReset() {
   const results: ResetResult[] = [];
 
   const now = new Date();
-  const currentDay = now.getDay();
 
-  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-
-  const currentDayName = dayNames[currentDay];
+  const currentDayName = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/London',
+    weekday: 'long',
+  })
+    .format(now)
+    .toLowerCase();
 
   for (const workspace of workspaces) {
     try {
@@ -33,10 +35,10 @@ export async function runActivityReset() {
       if (schedule.day !== currentDayName) continue;
 
       const startOfToday = new Date(now);
-      startOfToday.setHours(0, 0, 0, 0);
+      startOfToday.setUTCHours(0, 0, 0, 0);
 
       const endOfToday = new Date(now);
-      endOfToday.setHours(23, 59, 59, 999);
+      endOfToday.setUTCHours(23, 59, 59, 999);
 
       const allTodayResets = await prisma.activityReset.findMany({
         where: {
