@@ -152,7 +152,7 @@ export default function SignInForm({
           </button>
         ) : (
           <>
-            New to Orbit?{' '}
+            New to Lime Bistro?{' '}
             <button
               type='button'
               onClick={onCreateAccount}

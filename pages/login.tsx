@@ -52,7 +52,7 @@ const Login: NextPage = () => {
   return (
     <>
       <Head>
-        <title>Sign in · Orbit</title>
+        <title>Sign in · Lime Bistro</title>
       </Head>
 
       <AuthShell

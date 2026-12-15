@@ -11,7 +11,7 @@ import { FOOTER_LINKS } from './constants';
 
 const logoMask = 'url(/loading-logo.svg) center / contain no-repeat';
 const ON_ACCENT_LUMINANCE_THRESHOLD = 0.4;
-const DEFAULT_HEADLINE = 'Staff management, without the headache.';
+const DEFAULT_HEADLINE = 'Lime Bistro Staff Management Platform';
 
 type Background = {
   url: string;

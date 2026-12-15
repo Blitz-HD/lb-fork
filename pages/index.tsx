@@ -607,10 +607,10 @@ const Home: NextPage = () => {
   return (
     <div>
       <Head>
-        <title>Orbit - Workspaces</title>
+        <title>Lime Bistro - Workspaces</title>
         <meta
           name='description'
-          content='Manage your Roblox workspaces with Orbit'
+          content='Manage your Roblox workspaces'
         />
       </Head>
 

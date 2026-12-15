@@ -130,7 +130,7 @@ function ConsoleBanner() {
       danger: ['font-size: 13px', 'font-weight: 800', 'color: #ff4d6d'].join(';'),
     };
 
-    console.info('%cOrbit %c— The All In One Staff Management Solution', styles.logo, styles.title);
+    console.info('%cLime Bistro %c— Staff Management Platform', styles.logo, styles.title);
 
     console.info('%c\n%s', styles.subtitle, 'Staff management, without the headache.');
 
