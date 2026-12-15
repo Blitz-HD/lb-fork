@@ -45,12 +45,23 @@ export default withAuth(async function handler(req: NextApiRequest, res: NextApi
     return res.status(403).json({ success: false, error: 'Insufficient permissions' });
   }
 
-  const { userId, startTime, endTime, reason } = req.body;
+  const { userId, startTime, endTime, reason, type, newRequirement } = req.body;
 
   if (!userId || !startTime || !endTime || !reason) {
     return res.status(400).json({
       success: false,
       error: 'Missing required fields: userId, startTime, endTime, reason',
+    });
+  }
+
+  const noticeType = type === 'reduced_activity' ? 'reduced_activity' : 'loa';
+  const trimmedNewRequirement =
+    typeof newRequirement === 'string' ? newRequirement.trim() : '';
+
+  if (noticeType === 'reduced_activity' && !trimmedNewRequirement) {
+    return res.status(400).json({
+      success: false,
+      error: 'New requirement is required for reduced activity',
     });
   }
 
@@ -92,6 +103,8 @@ export default withAuth(async function handler(req: NextApiRequest, res: NextApi
         startTime: start,
         endTime: end,
         reason: reason.trim(),
+        type: noticeType,
+        newRequirement: noticeType === 'reduced_activity' ? trimmedNewRequirement : null,
         reviewed: true,
         approved: true,
       },
@@ -108,6 +121,8 @@ export default withAuth(async function handler(req: NextApiRequest, res: NextApi
       message: 'Notice created successfully',
       notice: {
         id: notice.id,
+        type: notice.type,
+        newRequirement: notice.newRequirement,
         startTime: notice.startTime,
         endTime: notice.endTime,
         reason: notice.reason,

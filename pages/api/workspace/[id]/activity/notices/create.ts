@@ -9,6 +9,7 @@ import { getUsername, getThumbnail, getDisplayName } from '@/utils/userinfoEngin
 // Next.js API route support: https://nextjs.org/docs/api-routes/introduction
 import type { NextApiRequest, NextApiResponse } from 'next';
 import * as noblox from 'noblox.js';
+
 type Data = {
   success: boolean;
   error?: string;
@@ -26,15 +27,25 @@ export async function handler(req: AuthenticatedRequest, res: NextApiResponse<Da
   if (typeof req.body.startTime !== 'number' || typeof req.body.endTime !== 'number')
     return res.status(400).json({ success: false, error: 'Invalid type(s)' });
 
+  const noticeType = req.body.type === 'reduced_activity' ? 'reduced_activity' : 'loa';
+  const trimmedNewRequirement =
+    typeof req.body.newRequirement === 'string' ? req.body.newRequirement.trim() : '';
+
+  if (noticeType === 'reduced_activity' && !trimmedNewRequirement) {
+    return res.status(400).json({ success: false, error: 'New requirement cannot be empty' });
+  }
+
   try {
     const session = await prisma.inactivityNotice.create({
       data: {
         userId: BigInt(req.auth.userId),
         startTime: new Date(req.body.startTime),
         endTime: new Date(req.body.endTime),
-        reason: req.body.reason,
+        reason: String(req.body.reason).trim(),
+        type: noticeType,
+        newRequirement: noticeType === 'reduced_activity' ? trimmedNewRequirement : null,
         workspaceGroupId: parseInt(req.query.id as string),
-      },
+      } as any,
     });
 
     await sendNoticeSubmittedEmail(BigInt(req.auth.userId), {

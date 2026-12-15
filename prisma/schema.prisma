@@ -496,6 +496,8 @@ model inactivityNotice {
   startTime        DateTime
   endTime          DateTime?
   reason           String
+  type             String    @default("loa")
+  newRequirement   String?
   approved         Boolean?  @default(false)
   reviewed         Boolean?  @default(false)
   workspaceGroupId Int

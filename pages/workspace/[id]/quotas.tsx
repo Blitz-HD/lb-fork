@@ -1054,7 +1054,8 @@ const Quotas: pageWithLayout<pageProps> = ({
       }
 
       if (staffLoaFilter === 'loa' && !member.onLoa) return false;
-      if (staffLoaFilter === 'not_loa' && member.onLoa) return false;
+      if (staffLoaFilter === 'ra' && !member.onRa) return false;
+      if (staffLoaFilter === 'not_loa' && (member.onLoa || member.onRa)) return false;
 
       return true;
     });
@@ -1855,7 +1856,7 @@ const Quotas: pageWithLayout<pageProps> = ({
 
           {activeTab === 'staff-overview' && (
             <div className='flex flex-col gap-4 sm:gap-5'>
-              <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
                 {[
                   {
                     label: 'Complete',
@@ -1868,6 +1869,10 @@ const Quotas: pageWithLayout<pageProps> = ({
                   {
                     label: 'On LOA',
                     value: staffMembers.filter((m) => m.onLoa).length,
+                  },
+                  {
+                    label: 'On RA',
+                    value: staffMembers.filter((m) => m.onRa).length,
                   },
                 ].map((stat) => (
                   <QuotaPagePanel
@@ -1908,11 +1913,12 @@ const Quotas: pageWithLayout<pageProps> = ({
                   <select
                     value={staffLoaFilter}
                     onChange={(event) => setStaffLoaFilter(event.target.value)}
-                    aria-label='Filter by leave of absence'
+                    aria-label='Filter by leave of absence or reduced activity'
                     className='rounded-xl bg-zinc-100 px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-primary/40 dark:bg-zinc-800 dark:text-white'
                   >
                     <option value='all'>All LOA statuses</option>
                     <option value='loa'>On LOA</option>
+                    <option value='ra'>On RA</option>
                     <option value='not_loa'>Not on LOA</option>
                   </select>
                 </div>
@@ -1932,7 +1938,7 @@ const Quotas: pageWithLayout<pageProps> = ({
                   </p>
                 ) : (
                   <div className='overflow-x-auto'>
-                    <table className='w-full min-w-[720px] text-left text-sm'>
+                    <table className='w-full min-w-[780px] text-left text-sm'>
                       <thead className='bg-zinc-50 text-xs text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400'>
                         <tr>
                           <th
@@ -1958,6 +1964,12 @@ const Quotas: pageWithLayout<pageProps> = ({
                             className='px-4 py-3 font-medium'
                           >
                             LOA
+                          </th>
+                          <th
+                            scope='col'
+                            className='px-4 py-3 font-medium'
+                          >
+                            RA
                           </th>
                           <th
                             scope='col'
@@ -2036,6 +2048,18 @@ const Quotas: pageWithLayout<pageProps> = ({
                                 )}
                               >
                                 {member.onLoa ? 'On LOA' : 'No'}
+                              </span>
+                            </td>
+                            <td className='px-4 py-3'>
+                              <span
+                                className={clsx(
+                                  'inline-flex rounded-full px-2 py-1 text-xs font-medium',
+                                  member.onRa
+                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                                    : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
+                                )}
+                              >
+                                {member.onRa ? 'On RA' : 'No'}
                               </span>
                             </td>
                             <td className='px-4 py-3'>

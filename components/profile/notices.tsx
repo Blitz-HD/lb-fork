@@ -18,6 +18,7 @@ import {
   IconBook,
   IconAlertTriangle,
   IconArrowRight,
+  IconClockPause,
 } from '@tabler/icons-react';
 import axios from 'axios';
 import moment from 'moment';
@@ -46,6 +47,8 @@ const Notices: FC<Props> = ({
   const [login] = useRecoilState(loginState);
   const [localNotices, setLocalNotices] = useState<any[]>(notices || []);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [noticeMode, setNoticeMode] = useState<'loa' | 'reduced_activity'>('loa');
+  const [newRequirement, setNewRequirement] = useState('');
   const [reason, setReason] = useState('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
@@ -60,6 +63,16 @@ const Notices: FC<Props> = ({
     personal: 'Personal',
     school: 'School',
     other: 'Other',
+  };
+
+  const resetForm = () => {
+    setShowCreateForm(false);
+    setNoticeMode('loa');
+    setNewRequirement('');
+    setReason('');
+    setStartTime('');
+    setEndTime('');
+    setSelectedType('');
   };
 
   const getStatusIcon = (notice: any) => {
@@ -77,8 +90,16 @@ const Notices: FC<Props> = ({
     return 'Under Review';
   };
 
+  const isRa = noticeMode === 'reduced_activity';
+  const canSubmitRecord =
+    !isCreating &&
+    !!reason.trim() &&
+    !!startTime &&
+    !!endTime &&
+    (!isRa || !!newRequirement.trim());
+
   const createNotice = async () => {
-    if (!reason.trim() || !startTime || !endTime || !userId) {
+    if (!reason.trim() || !startTime || !endTime || !userId || (isRa && !newRequirement.trim())) {
       toast.error('Please fill in all fields');
       return;
     }
@@ -100,21 +121,20 @@ const Notices: FC<Props> = ({
       const workspaceId = router.query.id ?? workspace.groupId;
       const res = await axios.post(`/api/workspace/${workspaceId}/activity/notices/record`, {
         userId: userId,
+        type: noticeMode,
         startTime: start.getTime(),
         endTime: end.getTime(),
         reason: reason.trim(),
+        ...(isRa && { newRequirement: newRequirement.trim() }),
       });
 
       if (res.data.success) {
-        toast.success('Notice recorded!');
-        setReason('');
-        setStartTime('');
-        setEndTime('');
-        setSelectedType('');
-        setShowCreateForm(false);
+        toast.success(isRa ? 'Reduced activity recorded!' : 'Notice recorded!');
 
         const newNotice = {
           id: res.data.notice.id,
+          type: noticeMode,
+          newRequirement: isRa ? newRequirement.trim() : null,
           reason: reason.trim(),
           startTime: start.toISOString(),
           endTime: end.toISOString(),
@@ -123,9 +143,10 @@ const Notices: FC<Props> = ({
           revoked: false,
         };
         setLocalNotices((prev) => [newNotice, ...prev]);
+        resetForm();
       }
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to record notice');
+      toast.error(error.response?.data?.error || error.response?.data?.message || 'Failed to record notice');
     } finally {
       setIsCreating(false);
     }
@@ -184,13 +205,7 @@ const Notices: FC<Props> = ({
         )}
         {canRecordNotices && showCreateForm && (
           <button
-            onClick={() => {
-              setShowCreateForm(false);
-              setReason('');
-              setStartTime('');
-              setEndTime('');
-              setSelectedType('');
-            }}
+            onClick={resetForm}
             className={profileSecondaryButtonClass}
           >
             <IconX className='w-3.5 h-3.5' />
@@ -221,28 +236,70 @@ const Notices: FC<Props> = ({
         <div className='space-y-4 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-800/50'>
           <div>
             <p className='mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
-              Type
+              Notice mode
             </p>
             <div className='flex flex-wrap gap-1.5'>
-              {typeButtons.map(({ type, label, icon: Icon }) => (
-                <button
-                  key={type}
-                  onClick={() => {
-                    setSelectedType(type);
-                    setReason(type !== 'other' ? label : '');
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                    selectedType === type
-                      ? 'bg-primary text-white'
-                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-600'
-                  }`}
-                >
-                  <Icon className='h-3.5 w-3.5' />
-                  {label}
-                </button>
-              ))}
+              <button
+                type='button'
+                onClick={() => {
+                  setNoticeMode('loa');
+                  setNewRequirement('');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  noticeMode === 'loa'
+                    ? 'bg-primary text-white'
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-600'
+                }`}
+              >
+                <IconCalendarTime className='h-3.5 w-3.5' />
+                LOA
+              </button>
+              <button
+                type='button'
+                onClick={() => {
+                  setNoticeMode('reduced_activity');
+                  setSelectedType('');
+                  setReason('');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  noticeMode === 'reduced_activity'
+                    ? 'bg-primary text-white'
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-600'
+                }`}
+              >
+                <IconClockPause className='h-3.5 w-3.5' />
+                Reduced Activity (RA)
+              </button>
             </div>
           </div>
+
+          {!isRa && (
+            <div>
+              <p className='mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
+                Type
+              </p>
+              <div className='flex flex-wrap gap-1.5'>
+                {typeButtons.map(({ type, label, icon: Icon }) => (
+                  <button
+                    type='button'
+                    key={type}
+                    onClick={() => {
+                      setSelectedType(type);
+                      setReason(type !== 'other' ? label : '');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      selectedType === type
+                        ? 'bg-primary text-white'
+                        : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-600'
+                    }`}
+                  >
+                    <Icon className='h-3.5 w-3.5' />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className='grid grid-cols-2 gap-3'>
             <div>
@@ -270,16 +327,24 @@ const Notices: FC<Props> = ({
             </div>
           </div>
 
-          {selectedType !== '' && (
-            <div>
-              <label className='mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
-                Reason
-              </label>
-              {selectedType !== 'other' ? (
-                <div className={`${profileInputClass} text-zinc-500 dark:text-zinc-400`}>
-                  {TYPE_LABELS[selectedType]}
-                </div>
-              ) : (
+          {isRa ? (
+            <>
+              <div>
+                <label className='mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
+                  New requirement
+                </label>
+                <input
+                  type='text'
+                  value={newRequirement}
+                  onChange={(e) => setNewRequirement(e.target.value)}
+                  placeholder='e.g. 30 minutes / week or 2 shifts'
+                  className={profileInputClass}
+                />
+              </div>
+              <div>
+                <label className='mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
+                  Reason
+                </label>
                 <textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
@@ -287,26 +352,43 @@ const Notices: FC<Props> = ({
                   placeholder='Brief explanation…'
                   className={`${profileInputClass} resize-none`}
                 />
-              )}
-            </div>
+              </div>
+            </>
+          ) : (
+            selectedType !== '' && (
+              <div>
+                <label className='mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
+                  Reason
+                </label>
+                {selectedType !== 'other' ? (
+                  <div className={`${profileInputClass} text-zinc-500 dark:text-zinc-400`}>
+                    {TYPE_LABELS[selectedType]}
+                  </div>
+                ) : (
+                  <textarea
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    rows={3}
+                    placeholder='Brief explanation…'
+                    className={`${profileInputClass} resize-none`}
+                  />
+                )}
+              </div>
+            )
           )}
 
           <div className='flex gap-2 pt-1'>
             <button
+              type='button'
               onClick={createNotice}
-              disabled={isCreating || !reason.trim() || !startTime || !endTime}
+              disabled={!canSubmitRecord}
               className={`flex-1 ${profilePrimaryButtonClass} justify-center disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {isCreating ? 'Adding…' : 'Add record'}
             </button>
             <button
-              onClick={() => {
-                setShowCreateForm(false);
-                setReason('');
-                setStartTime('');
-                setEndTime('');
-                setSelectedType('');
-              }}
+              type='button'
+              onClick={resetForm}
               className={`flex-1 ${profileSecondaryButtonClass} justify-center`}
             >
               Cancel
@@ -348,12 +430,22 @@ const Notices: FC<Props> = ({
                       >
                         {statusText}
                       </span>
+                      {notice.type === 'reduced_activity' && (
+                        <span className='text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400'>
+                          Reduced Activity
+                        </span>
+                      )}
                       {isActive && (
                         <span className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
                           Active now
                         </span>
                       )}
                     </div>
+                    {notice.type === 'reduced_activity' && notice.newRequirement && (
+                      <p className='text-xs font-medium text-amber-600 dark:text-amber-400 mb-0.5'>
+                        New Requirement: {notice.newRequirement}
+                      </p>
+                    )}
                     <p className='text-sm text-zinc-900 dark:text-white'>{notice.reason}</p>
                     <p className='mt-0.5 text-xs tabular-nums text-zinc-400 dark:text-zinc-500'>
                       {formatNoticeDay(notice.startTime, 'D MMM YYYY')} –{' '}

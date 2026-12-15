@@ -48,7 +48,7 @@ export default withPermissionCheck(async (req: NextApiRequest, res: NextApiRespo
 
     const now = new Date();
 
-    const [lastReset, activityConfig, quotas, users, activeLoas] = await Promise.all([
+    const [lastReset, activityConfig, quotas, users, activeNotices] = await Promise.all([
       prisma.activityReset.findFirst({
         where: { workspaceGroupId },
         orderBy: { resetAt: 'desc' },
@@ -100,7 +100,10 @@ export default withPermissionCheck(async (req: NextApiRequest, res: NextApiRespo
           startTime: { lte: now },
           endTime: { gt: now },
         },
-        select: { userId: true },
+        select: {
+          userId: true,
+          type: true,
+        } as any,
       }),
     ]);
 
@@ -209,7 +212,21 @@ export default withPermissionCheck(async (req: NextApiRequest, res: NextApiRespo
       }
     }
 
-    const loaIds = new Set(activeLoas.map((loa) => String(loa.userId)));
+    const loaIds = new Set<string>();
+    const raIds = new Set<string>();
+
+    for (const notice of activeNotices as Array<{
+      userId: bigint;
+      type?: string | null;
+    }>) {
+      const uid = String(notice.userId);
+      if (notice.type === 'reduced_activity') {
+        raIds.add(uid);
+      } else {
+        loaIds.add(uid);
+      }
+    }
+
     const completionByUserQuota = new Map<string, string>();
     for (const completion of customCompletions) {
       completionByUserQuota.set(`${completion.userId}:${completion.quotaId}`, completion.status);
@@ -372,6 +389,7 @@ export default withPermissionCheck(async (req: NextApiRequest, res: NextApiRespo
         username: user.username ?? `User ${uid}`,
         picture: user.picture,
         onLoa: loaIds.has(uid),
+        onRa: raIds.has(uid),
         quotaCount: progress.length,
         completedCount,
         completionStatus,
