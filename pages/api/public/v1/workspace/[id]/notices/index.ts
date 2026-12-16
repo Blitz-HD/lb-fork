@@ -26,9 +26,22 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   if (req.method === 'GET') {
     try {
+      const { status } = req.query;
+
+      const statusFilter =
+        status === 'pending'
+          ? { reviewed: false }
+          : status === 'approved'
+            ? { reviewed: true, approved: true }
+            : status === 'denied'
+              ? { reviewed: true, approved: false }
+              : {};
+
       const notices = await prisma.inactivityNotice.findMany({
         where: {
           workspaceGroupId: workspaceId,
+          type: 'loa',
+          ...statusFilter,
         },
         select: {
           approved: true,
@@ -167,6 +180,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           reviewed: false,
           revoked: false,
           reviewComment: null,
+          type: 'loa',
         },
         include: {
           user: {
@@ -227,6 +241,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(404).json({
           success: false,
           error: 'Notice not found',
+        });
+      }
+
+      if (notice.type !== 'loa') {
+        return res.status(400).json({
+          success: false,
+          error: 'This endpoint only supports reviewing LOA notices, not Reduced Activity requests',
         });
       }
 
@@ -295,6 +316,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(404).json({
           success: false,
           error: 'Notice not found',
+        });
+      }
+
+      if (notice.type !== 'loa') {
+        return res.status(400).json({
+          success: false,
+          error: 'This endpoint only supports revoking LOA notices, not Reduced Activity requests',
         });
       }
 
