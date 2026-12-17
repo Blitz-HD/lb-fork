@@ -3,14 +3,6 @@ import prisma from '@/utils/database';
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 // POST /api/public/v1/workspace/[id]/sessions
-//
-// Bot-facing endpoint to create a session.
-//
-// You do NOT need a sessionTypeId up front: just pass one of Orbit's three
-// built-in categories in `type` ('shift' | 'training' | 'other') and this
-// endpoint finds (or, the first time, auto-creates) the matching SessionType
-// for your workspace.
-//
 // Body:
 //   type       (required) - 'shift' | 'training' | 'other'
 //   date       (required) - ISO datetime string for when the session happens
@@ -24,6 +16,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 //   notes      (optional) - free-text note attached to the session (e.g. the
 //                           "Additional Notes" field from a request form).
 //                           Requires hostUserId, since a note needs an author.
+
 const VALID_TYPES = ['shift', 'training', 'other'] as const;
 type SessionCategory = (typeof VALID_TYPES)[number];
 
