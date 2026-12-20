@@ -86,11 +86,15 @@ export default async function handler(
 
     const googleUsingEnvVars = hasGoogleEnvCredentials;
 
+    // ROBLOX_OAUTH_ONLY is a global "hide username/password" switch, not tied
+    // to any one provider's own credential source — it must apply regardless
+    // of whether Google/Discord specifically use env vars or DB config.
+    const oauthOnly =
+      envOAuthOnly || configMap.oauthOnlyLogin === true || configMap.oauthOnlyLogin === 'true';
+
     const google: OAuthProvider = {
       available: !!googleClientId,
-      oauthOnly: googleUsingEnvVars
-        ? envOAuthOnly
-        : configMap.oauthOnlyLogin === true || configMap.oauthOnlyLogin === 'true',
+      oauthOnly,
       configured: {
         applicationId: !!googleClientId,
         applicationSecret: !!googleSecret,
@@ -114,9 +118,7 @@ export default async function handler(
 
     const discord: OAuthProvider = {
       available: !!discordClientId,
-      oauthOnly: discordUsingEnvVars
-        ? envOAuthOnly
-        : configMap.oauthOnlyLogin === true || configMap.oauthOnlyLogin === 'true',
+      oauthOnly,
       configured: {
         applicationId: !!discordClientId,
         applicationSecret: !!discordSecret,
