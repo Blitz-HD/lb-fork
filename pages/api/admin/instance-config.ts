@@ -1,7 +1,10 @@
 import { AuthenticatedRequest, withAuth } from '@/lib/withAuth';
+import cache from '@/utils/cache';
 import { validateCsrf } from '@/utils/csrf';
 import prisma from '@/utils/database';
 import type { NextApiRequest, NextApiResponse } from 'next';
+
+const AUTH_CONFIG_CACHE_KEY = 'orbit:auth:config-check';
 
 const REDACTED_SECRET = '••••••••';
 
@@ -252,7 +255,6 @@ export async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
 
       await Promise.all(
         updates
-          // A masked value from GET means "keep the stored secret".
           .filter(({ value }) => typeof value !== 'string' || value.trim() !== REDACTED_SECRET)
           .map(({ key, value }) =>
             prisma.instanceConfig.upsert({
@@ -262,6 +264,9 @@ export async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
             }),
           ),
       );
+
+      await cache.del(AUTH_CONFIG_CACHE_KEY);
+
       return res.json({
         success: true,
         message: 'Configuration saved successfully',
