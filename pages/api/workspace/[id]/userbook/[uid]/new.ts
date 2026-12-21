@@ -4,8 +4,13 @@ import { AuthenticatedRequest, withAuth } from '@/lib/withAuth';
 import { getConfig } from '@/utils/configEngine';
 import prisma from '@/utils/database';
 import { logAudit } from '@/utils/logs';
+import {
+  invalidatePermissions,
+  invalidateWorkspacePermissions,
+} from '@/utils/permissionsManager';
 import { RankGunAPI, getRankGun } from '@/utils/rankgun';
 import * as rbx from '@/utils/roblox';
+import { invalidateUserWorkspaceCaches } from '@/utils/workspaceBans';
 import formidable, { File as FormidableFile } from 'formidable';
 // Next.js API route support: https://nextjs.org/docs/api-routes/introduction
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -367,10 +372,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
   if (
     rankingConfigured &&
     canUseRankGun &&
-    (type === 'promotion' ||
-      type === 'demotion' ||
-      type === 'rank_change' ||
-      type === 'termination')
+    (type === 'promotion' || type === 'demotion' || type === 'rank_change')
   ) {
     try {
       const targetUserRank = await prisma.rank.findFirst({
@@ -428,10 +430,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
   if (
     rankingConfigured &&
     canUseRankGun &&
-    (type === 'promotion' ||
-      type === 'demotion' ||
-      type === 'rank_change' ||
-      type === 'termination')
+    (type === 'promotion' || type === 'demotion' || type === 'rank_change')
   ) {
     const rankGunAPI = rankGun ? new RankGunAPI(rankGun) : null;
     let result;
@@ -457,18 +456,6 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
             result = await rankGunAPI.demoteUser(userId, rankGun.workspaceId);
           } else if (rankingRobloxApiKey) {
             result = await rbx.demoteUser(userId, workspaceGroupId, rankingRobloxApiKey);
-          } else {
-            return res.status(400).json({
-              success: false,
-              error: 'No ranking provider configured.',
-            });
-          }
-          break;
-        case 'termination':
-          if (rankGunAPI && rankGun) {
-            result = await rankGunAPI.terminateUser(userId, rankGun.workspaceId);
-          } else if (rankingRobloxApiKey) {
-            result = await rbx.terminateUser(userId, workspaceGroupId, rankingRobloxApiKey);
           } else {
             return res.status(400).json({
               success: false,
@@ -579,7 +566,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
         result &&
         typeof result === 'object' &&
         'success' in result &&
-        (type === 'promotion' || type === 'demotion' || type === 'termination')
+        (type === 'promotion' || type === 'demotion')
       ) {
         const r = result as RankingResultLike;
         if (!r.success) {
@@ -619,6 +606,65 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
         error: String(errorMessage),
       });
     }
+  }
+
+  // Terminating someone only removes them from this workspace (roles,
+  // department assignments, the WorkspaceMember record itself) — it does NOT
+  // call out to Roblox/RankGun, so the user stays in the Roblox group. This
+  // runs unconditionally whenever type === 'termination', regardless of
+  // whether a ranking provider is configured. The UserBook (logbook) entry
+  // created below, including this termination entry itself, is NEVER
+  // deleted — so if the user rejoins later, the history stays visible.
+  if (type === 'termination') {
+    const targetUserId = BigInt(userId);
+
+    await prisma.$transaction(async (tx) => {
+      const roles = await tx.role.findMany({
+        where: {
+          workspaceGroupId,
+          members: { some: { userid: targetUserId } },
+        },
+        select: { id: true },
+      });
+
+      if (roles.length > 0) {
+        await tx.user.update({
+          where: { userid: targetUserId },
+          data: {
+            roles: {
+              disconnect: roles.map((role) => ({ id: role.id })),
+            },
+          },
+        });
+
+        await tx.roleMember.deleteMany({
+          where: {
+            userId: targetUserId,
+            roleId: { in: roles.map((role) => role.id) },
+          },
+        });
+      }
+
+      await tx.departmentMember.deleteMany({
+        where: {
+          workspaceGroupId,
+          userId: targetUserId,
+        },
+      });
+
+      await tx.workspaceMember.deleteMany({
+        where: {
+          workspaceGroupId,
+          userId: targetUserId,
+        },
+      });
+    });
+
+    await Promise.all([
+      invalidateWorkspacePermissions(workspaceGroupId),
+      invalidatePermissions(userId, workspaceGroupId),
+      invalidateUserWorkspaceCaches(userId),
+    ]);
   }
 
   const userbook = await prisma.userBook.create({
@@ -661,6 +707,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
 
   res.status(200).json({
     success: true,
+    terminated: type === 'termination',
     log: JSON.parse(
       JSON.stringify(userbook, (key, value) =>
         typeof value === 'bigint' ? value.toString() : value,
