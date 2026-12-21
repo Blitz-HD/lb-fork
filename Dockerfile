@@ -30,7 +30,7 @@ ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy"
 ENV NEXTAUTH_URL="http://localhost:3000"
 
 RUN --mount=type=cache,id=next-cache,target=/usr/src/app/.next/cache,uid=1000,gid=1000 \
-    pnpm run build
+    ./node_modules/.bin/prisma generate && ./node_modules/.bin/next build --webpack
 
 USER root
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
