@@ -67,9 +67,10 @@ const Login: NextPage = () => {
         {mode === 'signin' ? (
           <SignInForm
             providers={providers}
-            oauthOnly={providerOnly}
+            oauthOnly={oauthOnly}
             onSignedIn={handleSignedIn}
-            onCreateAccount={() => setMode('signup')}
+            onCreateAccount={handleCreateAccount}
+            showCreateAccount={false}
           />
         ) : (
           <SignUpFlow

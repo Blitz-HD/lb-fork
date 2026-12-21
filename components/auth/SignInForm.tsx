@@ -20,6 +20,7 @@ type SignInFormProps = {
   oauthOnly: boolean;
   onSignedIn: (session: LoginState) => void;
   onCreateAccount: () => void;
+  showCreateAccount?: boolean; 
 };
 
 const GENERIC_ERROR = 'Something went wrong';
@@ -29,6 +30,7 @@ export default function SignInForm({
   oauthOnly,
   onSignedIn,
   onCreateAccount,
+  showCreateAccount = true, 
 }: SignInFormProps) {
   const [revealed, setRevealed] = useState(false);
   const [usePassword, setUsePassword] = useState(false);
@@ -141,28 +143,30 @@ export default function SignInForm({
         </form>
       )}
 
-      <div className='mt-8 text-center text-sm text-zinc-500 dark:text-zinc-400'>
-        {oauthOnly && usePassword ? (
-          <button
-            type='button'
-            onClick={() => setUsePassword(false)}
-            className={authLinkClass}
-          >
-            Back to sign-in options
-          </button>
-        ) : (
-          <>
-            New to Lime Bistro?{' '}
-            <button
-              type='button'
-              onClick={onCreateAccount}
-              className={authActionClass}
-            >
-              Create an account
-            </button>
-          </>
-        )}
-      </div>
+      {(oauthOnly && usePassword) || showCreateAccount ? (
+          <div className='mt-8 text-center text-sm text-zinc-500 dark:text-zinc-400'>
+            {oauthOnly && usePassword ? (
+              <button
+                type='button'
+                onClick={() => setUsePassword(false)}
+                className={authLinkClass}
+              >
+                Back to sign-in options
+              </button>
+            ) : (
+              <>
+                New to Lime Bistro?{' '}
+                <button
+                  type='button'
+                  onClick={onCreateAccount}
+                  className={authActionClass}
+                >
+                  Create an account
+                </button>
+              </>
+            )}
+          </div>
+        ) : null}
     </>
   );
 }
