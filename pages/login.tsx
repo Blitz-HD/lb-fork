@@ -1,4 +1,3 @@
-import AuthShell from '@componentsauthAuthShell.txt';
 import AuthShell from '@/components/auth/AuthShell';
 import { hasProviders } from '@/components/auth/OAuthButtons';
 import SignInForm from '@/components/auth/SignInForm';
