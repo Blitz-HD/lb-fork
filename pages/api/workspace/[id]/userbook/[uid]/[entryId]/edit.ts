@@ -1,7 +1,6 @@
-import { AuthenticatedRequest } from '@/lib/withAuth';
+import { AuthenticatedRequest, withAuth } from '@/lib/withAuth';
 import prisma from '@/utils/database';
 import { logAudit } from '@/utils/logs';
-import { withPermissionCheck } from '@/utils/permissionsManager';
 import type { NextApiResponse } from 'next';
 
 type Data = {
@@ -10,7 +9,39 @@ type Data = {
   entry?: any;
 };
 
-export default withPermissionCheck(handler, 'manage_members');
+const ENTRY_TYPE_PERMISSION: Record<string, string> = {
+  note: 'logbook_note',
+  warning: 'logbook_warning',
+  promotion: 'logbook_promotion',
+  demotion: 'logbook_demotion',
+  termination: 'logbook_termination',
+  rank_change: 'logbook_promotion',
+};
+
+async function hasEntryEditPermission(
+  req: AuthenticatedRequest,
+  workspaceGroupId: number,
+  entryType: string,
+): Promise<boolean> {
+  const requiredPermission = ENTRY_TYPE_PERMISSION[entryType];
+  if (!requiredPermission) return false;
+
+  const user = await prisma.user.findFirst({
+    where: { userid: BigInt(req.auth.userId) },
+    include: {
+      roles: { where: { workspaceGroupId } },
+      workspaceMemberships: { where: { workspaceGroupId } },
+    },
+  });
+
+  if (!user || !user.roles.length) return false;
+  const membership = user.workspaceMemberships[0];
+  if (membership?.isAdmin) return true;
+
+  return user.roles[0].permissions.includes(requiredPermission);
+}
+
+export default withAuth(handler);
 
 export async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
   if (req.method !== 'POST' && req.method !== 'PATCH')
@@ -35,6 +66,11 @@ export async function handler(req: AuthenticatedRequest, res: NextApiResponse<Da
       return res.status(403).json({ success: false, error: "WorkspaceID doesn't match." });
     if (entry.userId.toString() !== String(uid))
       return res.status(400).json({ success: false, error: "UserID doesn't match." });
+
+    const hasPermission = await hasEntryEditPermission(req, workspaceGroupId, entry.type);
+    if (!hasPermission) {
+      return res.status(403).json({ success: false, error: 'Insufficient permissions' });
+    }
 
     let existingAttachments: any[] = [];
     let existingExpiresAt: string | null = null;
