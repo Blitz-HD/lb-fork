@@ -19,8 +19,8 @@ type SignInFormProps = {
   providers: AvailableProviders;
   oauthOnly: boolean;
   onSignedIn: (session: LoginState) => void;
-  onCreateAccount: () => void;
-  showCreateAccount?: boolean; 
+  onCreateAccount?: () => void;
+  showCreateAccount?: boolean;
 };
 
 const GENERIC_ERROR = 'Something went wrong';
