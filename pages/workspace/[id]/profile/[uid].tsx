@@ -497,6 +497,8 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
       lineManagerId: true,
       timezone: true,
       discordId: true,
+      suspendedUntil: true,
+      suspensionReason: true,
       departmentMembers: {
         select: {
           department: {
@@ -685,6 +687,10 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
             lineManagerId: targetUserMembership.lineManagerId?.toString() || null,
             timezone: targetUserMembership.timezone,
             discordId: targetUserMembership.discordId,
+            suspendedUntil: targetUserMembership.suspendedUntil
+              ? targetUserMembership.suspendedUntil.toISOString()
+              : null,
+            suspensionReason: targetUserMembership.suspensionReason || null,
           }
         : null,
       availableDepartments,
@@ -751,6 +757,8 @@ type pageProps = {
     lineManagerId: string | null;
     timezone: string | null;
     discordId: string | null;
+    suspendedUntil: string | null;
+    suspensionReason: string | null;
   } | null;
   availableDepartments: Array<{
     id: string;
@@ -1309,6 +1317,8 @@ const Profile: pageWithLayout<pageProps> = ({
                       onRefetch={refetchUserBook}
                       logbookPermissions={logbookPermissions}
                       isSelf={isUser}
+                      suspendedUntil={workspaceMember?.suspendedUntil ?? null}
+                      suspensionReason={workspaceMember?.suspensionReason ?? null}
                     />
                   </Tab.Panel>
                 )}

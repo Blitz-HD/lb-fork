@@ -45,9 +45,18 @@ interface Props {
     delete: boolean;
   };
   isSelf: boolean;
+  suspendedUntil?: string | null;
+  suspensionReason?: string | null;
 }
 
-const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) => {
+const Book: FC<Props> = ({
+  userBook,
+  onRefetch,
+  logbookPermissions,
+  isSelf,
+  suspendedUntil: currentSuspendedUntil,
+  suspensionReason,
+}) => {
   const router = useRouter();
   const { id } = router.query;
   const [text, setText] = useState('');
@@ -70,6 +79,25 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
   const [redactTarget, setRedactTarget] = React.useState<any | null>(null);
   const [showDeleteModal, setShowDeleteModal] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<any | null>(null);
+  const [isUnsuspending, setIsUnsuspending] = useState(false);
+
+  const isCurrentlySuspended = Boolean(
+    currentSuspendedUntil && new Date(currentSuspendedUntil) > new Date(),
+  );
+
+  const unsuspendUser = async () => {
+    setIsUnsuspending(true);
+    try {
+      await axios.post(`/api/workspace/${id}/userbook/${router.query.uid}/unsuspend`);
+      toast.success('User unsuspended successfully!');
+      router.reload();
+    } catch (error: any) {
+      const raw = error?.response?.data?.error || 'Failed to unsuspend user.';
+      toast.error(typeof raw === 'object' ? JSON.stringify(raw) : String(raw));
+    } finally {
+      setIsUnsuspending(false);
+    }
+  };
 
   useEffect(() => {
     setLocalBook(userBook || []);
@@ -484,6 +512,34 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
     <div className='space-y-6'>
       <div className='space-y-4'>
         <h3 className='text-sm font-semibold text-zinc-900 dark:text-white'>Add entry</h3>
+
+        {!isSelf && isCurrentlySuspended && (
+          <div className='flex items-start justify-between gap-3 rounded-xl bg-orange-500/10 px-4 py-3'>
+            <div className='flex items-start gap-2.5'>
+              <IconPlayerPause className='mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400' />
+              <div>
+                <p className='text-xs font-semibold mb-0.5 text-orange-700 dark:text-orange-400'>
+                  Currently suspended
+                </p>
+                <p className='text-xs text-orange-700/80 dark:text-orange-400/80'>
+                  All access is blocked until{' '}
+                  {moment(currentSuspendedUntil as string).format('D MMM YYYY, HH:mm')}.
+                  {suspensionReason ? ` Reason: ${suspensionReason}` : ''}
+                </p>
+              </div>
+            </div>
+            {logbookPermissions?.suspension && (
+              <button
+                type='button'
+                onClick={unsuspendUser}
+                disabled={isUnsuspending}
+                className='shrink-0 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-orange-700 disabled:opacity-50'
+              >
+                {isUnsuspending ? 'Unsuspending…' : 'Unsuspend'}
+              </button>
+            )}
+          </div>
+        )}
 
         {!isSelf ? (
           <div>
