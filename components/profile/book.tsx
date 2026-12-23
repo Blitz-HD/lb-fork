@@ -17,6 +17,7 @@ import {
   IconPhoto,
   IconFileDescription,
   IconArrowRight,
+  IconBan,
 } from '@tabler/icons-react';
 import axios from 'axios';
 import moment from 'moment';
@@ -35,6 +36,7 @@ interface Props {
     promotion: boolean;
     demotion: boolean;
     termination: boolean;
+    blacklist: boolean;
     redact: boolean;
     delete: boolean;
   };
@@ -248,6 +250,8 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
         return <IconRocket className='w-5 h-5 text-blue-500' />;
       case 'termination':
         return <IconX className='w-5 h-5 text-red-500' />;
+      case 'blacklist':
+        return <IconBan className='w-5 h-5 text-red-700 dark:text-red-400' />;
       default:
         return <IconClipboardList className='w-5 h-5 text-zinc-500 dark:text-white' />;
     }
@@ -267,6 +271,8 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
         return 'Rank Change';
       case 'termination':
         return 'Termination';
+      case 'blacklist':
+        return 'Blacklist';
       default:
         return 'Note';
     }
@@ -287,6 +293,8 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
         return Boolean(logbookPermissions.promotion || logbookPermissions.rank);
       case 'termination':
         return Boolean(logbookPermissions.termination);
+      case 'blacklist':
+        return Boolean(logbookPermissions.blacklist);
       default:
         return false;
     }
@@ -427,6 +435,7 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
     demotion: 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300',
     rank_change: 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300',
     termination: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+    blacklist: 'bg-red-200 text-red-800 dark:bg-red-950/60 dark:text-red-300',
   };
 
   const isRankAction =
@@ -497,6 +506,14 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${type === 'termination' ? 'bg-red-600 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'}`}
                 >
                   <IconX className='h-3.5 w-3.5' /> Termination
+                </button>
+              )}
+              {logbookPermissions?.blacklist && (
+                <button
+                  onClick={() => setType('blacklist')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${type === 'blacklist' ? 'bg-red-700 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'}`}
+                >
+                  <IconBan className='h-3.5 w-3.5' /> Blacklist
                 </button>
               )}
             </div>

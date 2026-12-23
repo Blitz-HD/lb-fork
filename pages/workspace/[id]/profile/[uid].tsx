@@ -112,6 +112,10 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
       isAdmin ||
       (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_termination')) ??
         false),
+    blacklist:
+      isAdmin ||
+      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_blacklist')) ??
+        false),
     redact:
       isAdmin ||
       (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_redact')) ?? false),
@@ -616,6 +620,7 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
         promotion: false,
         demotion: false,
         termination: false,
+        blacklist: false,
         redact: false,
         delete: false,
       }
@@ -768,6 +773,7 @@ type pageProps = {
     promotion: boolean;
     demotion: boolean;
     termination: boolean;
+    blacklist: boolean;
     redact: boolean;
     delete: boolean;
   };

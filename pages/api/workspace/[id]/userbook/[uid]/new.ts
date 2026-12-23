@@ -264,6 +264,7 @@ async function checkPermissionForType(
     demotion: 'logbook_demotion',
     termination: 'logbook_termination',
     rank_change: 'logbook_promotion',
+    blacklist: 'logbook_blacklist',
   };
 
   const requiredPermission = permissionMap[type];
@@ -328,7 +329,8 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
     type !== 'promotion' &&
     type !== 'demotion' &&
     type !== 'note' &&
-    type !== 'rank_change'
+    type !== 'rank_change' &&
+    type !== 'blacklist'
   )
     return res.status(400).json({ success: false, error: 'Invalid type' });
   const { uid, id } = req.query;

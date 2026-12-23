@@ -233,6 +233,7 @@ const RolesManager: FC<Props> = ({ roles, setRoles, grouproles }) => {
       'Logbook - Promotion': 'logbook_promotion',
       'Logbook - Demotion': 'logbook_demotion',
       'Logbook - Termination': 'logbook_termination',
+      'Logbook - Blacklist': 'logbook_blacklist',
       'Logbook - Use Ranking Integration': 'rank_users',
       'Promotion Recommendations - Submit': 'recommend_promotions',
       'Promotion Recommendations - Manage': 'manage_recommendations',
