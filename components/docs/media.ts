@@ -53,7 +53,27 @@ export async function readImageFile(file: File): Promise<string> {
   if (file.size > MAX_IMAGE_BYTES) {
     throw new Error('Image must be under 5MB.');
   }
-  return readFileAsDataUrl(file);
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch('/api/media', {
+    method: 'POST',
+    body: formData,
+  });
+
+  let data: { success: boolean; error?: string; media?: { url: string } } | null = null;
+  try {
+    data = await res.json();
+  } catch {
+    // ignore, handled below
+  }
+
+  if (!res.ok || !data?.success || !data.media?.url) {
+    throw new Error(data?.error || 'Failed to upload image.');
+  }
+
+  return data.media.url;
 }
 
 export async function readVideoFile(file: File): Promise<string> {
