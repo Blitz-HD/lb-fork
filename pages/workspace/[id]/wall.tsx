@@ -14,6 +14,7 @@ import {
   IconTrash,
   IconInbox,
   IconMessageCircle,
+  IconPencil,
 } from '@tabler/icons-react';
 import axios from 'axios';
 import clsx from 'clsx';
@@ -121,6 +122,9 @@ const Wall: pageWithLayout<pageProps> = (props) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [postToDelete, setPostToDelete] = useState<number | null>(null);
+  const [editingPostId, setEditingPostId] = useState<number | null>(null);
+  const [editContent, setEditContent] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   useEffect(() => {
     if (!showDeleteModal && postToDelete !== null) {
@@ -150,6 +154,39 @@ const Wall: pageWithLayout<pageProps> = (props) => {
     } finally {
       setShowDeleteModal(false);
       setPostToDelete(null);
+    }
+  };
+
+  const startEdit = (post: any) => {
+    setEditingPostId(post.id);
+    setEditContent(post.content);
+  };
+
+  const cancelEdit = () => {
+    setEditingPostId(null);
+    setEditContent('');
+  };
+
+  const saveEdit = async (postId: number) => {
+    if (!editContent.trim()) {
+      toast.error('Post cannot be empty');
+      return;
+    }
+
+    setIsSavingEdit(true);
+    try {
+      const res = await axios.put(`/api/workspace/${id}/wall/${postId}/update`, {
+        content: editContent.trim(),
+      });
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, content: res.data.post.content } : p)),
+      );
+      toast.success('Post updated');
+      cancelEdit();
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || 'Failed to update post');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -477,28 +514,80 @@ const Wall: pageWithLayout<pageProps> = (props) => {
                             {moment(post.createdAt).format('D MMM YYYY [at] h:mm A')}
                           </p>
                         </div>
-                        {canDelete && (
-                          <button
-                            type='button'
-                            onClick={() => {
-                              setPostToDelete(post.id);
-                              setShowDeleteModal(true);
-                            }}
-                            className='shrink-0 rounded-lg p-1.5 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-500'
-                            aria-label='Delete post'
-                          >
-                            <IconTrash
-                              size={16}
-                              stroke={1.5}
-                            />
-                          </button>
-                        )}
+                        <div className='flex shrink-0 items-center gap-1'>
+                          {isAuthor && editingPostId !== post.id && (
+                            <button
+                              type='button'
+                              onClick={() => startEdit(post)}
+                              className='rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-500/10 hover:text-zinc-600 dark:hover:text-zinc-300'
+                              aria-label='Edit post'
+                            >
+                              <IconPencil
+                                size={16}
+                                stroke={1.5}
+                              />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type='button'
+                              onClick={() => {
+                                setPostToDelete(post.id);
+                                setShowDeleteModal(true);
+                              }}
+                              className='rounded-lg p-1.5 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-500'
+                              aria-label='Delete post'
+                            >
+                              <IconTrash
+                                size={16}
+                                stroke={1.5}
+                              />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className='prose prose-sm mt-2.5 max-w-none text-zinc-800 dark:prose-invert dark:text-zinc-200'>
-                        <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
-                          {post.content}
-                        </ReactMarkdown>
-                      </div>
+                      {editingPostId === post.id ? (
+                        <div className='mt-2.5 space-y-2'>
+                          <textarea
+                            value={editContent}
+                            onChange={(e) => setEditContent(e.target.value)}
+                            rows={3}
+                            className='w-full resize-none rounded-xl border border-zinc-200 bg-white p-3 text-sm text-zinc-900 focus:border-primary focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white'
+                          />
+                          <div className='flex gap-2'>
+                            <button
+                              type='button'
+                              onClick={() => saveEdit(post.id)}
+                              disabled={isSavingEdit || !editContent.trim()}
+                              className='rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white transition disabled:opacity-50'
+                            >
+                              {isSavingEdit ? 'Saving…' : 'Save'}
+                            </button>
+                            <button
+                              type='button'
+                              onClick={cancelEdit}
+                              className='rounded-lg bg-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-600'
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className='prose prose-sm mt-2.5 max-w-none text-zinc-800 dark:prose-invert dark:text-zinc-200'>
+                          <ReactMarkdown rehypePlugins={[rehypeSanitize]}>
+                            {post.content}
+                          </ReactMarkdown>
+                          {post.updatedAt &&
+                            post.createdAt &&
+                            new Date(post.updatedAt).getTime() -
+                              new Date(post.createdAt).getTime() >
+                              1000 && (
+                              <span className='mt-1 block text-xs italic text-zinc-400 dark:text-zinc-500'>
+                                (edited)
+                              </span>
+                            )}
+                        </div>
+                      )}
                       {post.media && (
                         <div className='mt-3'>
                           <img
