@@ -18,6 +18,8 @@ import {
   IconFileDescription,
   IconArrowRight,
   IconBan,
+  IconFlag3,
+  IconPlayerPause,
 } from '@tabler/icons-react';
 import axios from 'axios';
 import moment from 'moment';
@@ -37,6 +39,8 @@ interface Props {
     demotion: boolean;
     termination: boolean;
     blacklist: boolean;
+    strike: boolean;
+    suspension: boolean;
     redact: boolean;
     delete: boolean;
   };
@@ -51,6 +55,7 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [rankingEnabled, setRankingEnabled] = useState(false);
   const [targetRank, setTargetRank] = useState('');
+  const [suspendedUntil, setSuspendedUntil] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const [ranks, setRanks] = useState<Array<{ id: number; name: string; rank: number }>>([]);
   const [loadingRanks, setLoadingRanks] = useState(false);
@@ -125,11 +130,20 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
       return;
     }
 
+    if (type === 'suspension' && !suspendedUntil) {
+      toast.error('Please select a suspension end date.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append('notes', text);
       formData.append('type', type);
+
+      if (type === 'suspension') {
+        formData.append('suspendedUntil', new Date(suspendedUntil).toISOString());
+      }
 
       if (type === 'rank_change') {
         const selectedRank = ranks.find((rank) => rank.id.toString() === targetRank);
@@ -153,10 +167,13 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
 
       setText('');
       setTargetRank('');
+      setSuspendedUntil('');
       setAttachments([]);
 
       if (response.data.terminated) {
         toast.success('User terminated successfully!');
+      } else if (type === 'suspension') {
+        toast.success('User suspended successfully!');
       } else {
         const isRankGunAction =
           rankingEnabled && (type === 'promotion' || type === 'demotion' || type === 'rank_change');
@@ -252,6 +269,10 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
         return <IconX className='w-5 h-5 text-red-500' />;
       case 'blacklist':
         return <IconBan className='w-5 h-5 text-red-700 dark:text-red-400' />;
+      case 'strike':
+        return <IconFlag3 className='w-5 h-5 text-orange-500' />;
+      case 'suspension':
+        return <IconPlayerPause className='w-5 h-5 text-orange-600 dark:text-orange-400' />;
       default:
         return <IconClipboardList className='w-5 h-5 text-zinc-500 dark:text-white' />;
     }
@@ -262,7 +283,7 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
       case 'note':
         return 'Note';
       case 'warning':
-        return 'Warning';
+        return 'Reminder';
       case 'promotion':
         return 'Promotion';
       case 'demotion':
@@ -273,6 +294,10 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
         return 'Termination';
       case 'blacklist':
         return 'Blacklist';
+      case 'strike':
+        return 'Strike';
+      case 'suspension':
+        return 'Suspension';
       default:
         return 'Note';
     }
@@ -295,6 +320,10 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
         return Boolean(logbookPermissions.termination);
       case 'blacklist':
         return Boolean(logbookPermissions.blacklist);
+      case 'strike':
+        return Boolean(logbookPermissions.strike);
+      case 'suspension':
+        return Boolean(logbookPermissions.suspension);
       default:
         return false;
     }
@@ -436,6 +465,8 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
     rank_change: 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300',
     termination: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
     blacklist: 'bg-red-200 text-red-800 dark:bg-red-950/60 dark:text-red-300',
+    strike: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
+    suspension: 'bg-orange-200 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300',
   };
 
   const isRankAction =
@@ -473,7 +504,7 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
                   onClick={() => setType('warning')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${type === 'warning' ? 'bg-amber-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'}`}
                 >
-                  <IconAlertTriangle className='h-3.5 w-3.5' /> Warning
+                  <IconAlertTriangle className='h-3.5 w-3.5' /> Reminder
                 </button>
               )}
               {logbookPermissions?.promotion && (
@@ -514,6 +545,22 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${type === 'blacklist' ? 'bg-red-700 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'}`}
                 >
                   <IconBan className='h-3.5 w-3.5' /> Blacklist
+                </button>
+              )}
+              {logbookPermissions?.strike && (
+                <button
+                  onClick={() => setType('strike')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${type === 'strike' ? 'bg-orange-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'}`}
+                >
+                  <IconFlag3 className='h-3.5 w-3.5' /> Strike
+                </button>
+              )}
+              {logbookPermissions?.suspension && (
+                <button
+                  onClick={() => setType('suspension')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${type === 'suspension' ? 'bg-orange-600 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700'}`}
+                >
+                  <IconPlayerPause className='h-3.5 w-3.5' /> Suspension
                 </button>
               )}
             </div>
@@ -589,6 +636,24 @@ const Book: FC<Props> = ({ userBook, onRefetch, logbookPermissions, isSelf }) =>
                   ))}
               </select>
             )}
+          </div>
+        )}
+
+        {!isSelf && type === 'suspension' && (
+          <div>
+            <label className='mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500'>
+              Suspended until
+            </label>
+            <input
+              type='datetime-local'
+              value={suspendedUntil}
+              onChange={(e) => setSuspendedUntil(e.target.value)}
+              className={profileInputClass}
+            />
+            <p className='mt-1.5 text-xs text-zinc-400 dark:text-zinc-500'>
+              All access to this workspace (regardless of role or admin status) is blocked until
+              this date, then restored automatically.
+            </p>
           </div>
         )}
 

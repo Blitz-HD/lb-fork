@@ -672,6 +672,8 @@ model workspaceMember {
   isAdmin           Boolean?           @default(false)
   introNote         String?
   introSong         String?
+  suspendedUntil    DateTime?
+  suspensionReason  String?
   user              user               @relation(fields: [userId], references: [userid])
   workspace         workspace          @relation(fields: [workspaceGroupId], references: [groupId])
   lineManager       user?              @relation("LineManager", fields: [lineManagerId], references: [userid], onDelete: NoAction, onUpdate: NoAction)

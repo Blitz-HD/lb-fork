@@ -342,6 +342,8 @@ export function withPermissionCheck(handler: AuthHandler, permission?: string | 
       const cachedData = cached.data;
       if (cachedData.banned)
         return res.status(403).json({ success: false, error: 'Banned from this workspace' });
+      if (cachedData.suspendedUntil && new Date(cachedData.suspendedUntil) > new Date())
+        return res.status(403).json({ success: false, error: 'You are suspended' });
       if (cachedData.isAdmin) return handler(req, res);
       if (!permission) return handler(req, res);
       const permissions = Array.isArray(permission) ? permission : [permission];
@@ -371,16 +373,23 @@ export function withPermissionCheck(handler: AuthHandler, permission?: string | 
     const isAdmin = membership.isAdmin || false;
     const rolePermissions = user.roles.flatMap((role) => role.permissions ?? []);
     const effectivePermissions = await getUserEffectivePermissions(uid, workspaceId, rolePermissions);
+    const isSuspended = !!(membership.suspendedUntil && membership.suspendedUntil > new Date());
 
     // A role change during this lookup invalidated the cache; do not republish stale data.
     if ((permissionGenerations.get(workspaceId) ?? 0) === generation) {
       permissionsCache.set(cacheKey, {
-        data: { permissions: effectivePermissions, isAdmin, banned },
+        data: {
+          permissions: effectivePermissions,
+          isAdmin,
+          banned,
+          suspendedUntil: membership.suspendedUntil,
+        },
         timestamp: now,
         generation,
       });
     }
 
+    if (isSuspended) return res.status(403).json({ success: false, error: 'You are suspended' });
     if (isAdmin) return handler(req, res);
     if (!permission) return handler(req, res);
 
@@ -437,6 +446,8 @@ export function withPermissionCheckSsr(
     ) {
       const cachedData = cached.data;
       if (cachedData.banned) return { redirect: { destination: '/', permanent: false } };
+      if (cachedData.suspendedUntil && new Date(cachedData.suspendedUntil) > new Date())
+        return { redirect: { destination: '/suspended', permanent: false } };
       if (cachedData.isAdmin) return handler(context);
       if (!permission) return handler(context);
       const permissions = Array.isArray(permission) ? permission : [permission];
@@ -466,15 +477,22 @@ export function withPermissionCheckSsr(
     const isAdmin = membership.isAdmin || false;
     const rolePermissions = user.roles.flatMap((role) => role.permissions ?? []);
     const effectivePermissions = await getUserEffectivePermissions(uid, workspaceId, rolePermissions);
+    const isSuspended = !!(membership.suspendedUntil && membership.suspendedUntil > new Date());
 
     if ((permissionGenerations.get(workspaceId) ?? 0) === generation) {
       permissionsCache.set(cacheKey, {
-        data: { permissions: effectivePermissions, isAdmin, banned: false },
+        data: {
+          permissions: effectivePermissions,
+          isAdmin,
+          banned: false,
+          suspendedUntil: membership.suspendedUntil,
+        },
         timestamp: now,
         generation,
       });
     }
 
+    if (isSuspended) return { redirect: { destination: '/suspended', permanent: false } };
     if (isAdmin) return handler(context);
     if (!permission) return handler(context);
 

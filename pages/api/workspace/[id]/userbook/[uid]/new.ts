@@ -164,6 +164,7 @@ type ParsedBody = {
   type?: string;
   notes?: string;
   targetRank?: string;
+  suspendedUntil?: string;
   attachments: {
     name: string;
     mime: string;
@@ -196,6 +197,7 @@ async function parseRequestBody(req: NextApiRequest): Promise<ParsedBody> {
       type: req.body?.type,
       notes: req.body?.notes,
       targetRank: req.body?.targetRank,
+      suspendedUntil: req.body?.suspendedUntil,
       attachments: [],
     };
   }
@@ -212,6 +214,9 @@ async function parseRequestBody(req: NextApiRequest): Promise<ParsedBody> {
   const rawType = Array.isArray(fields.type) ? fields.type[0] : fields.type;
   const rawNotes = Array.isArray(fields.notes) ? fields.notes[0] : fields.notes;
   const rawTargetRank = Array.isArray(fields.targetRank) ? fields.targetRank[0] : fields.targetRank;
+  const rawSuspendedUntil = Array.isArray(fields.suspendedUntil)
+    ? fields.suspendedUntil[0]
+    : fields.suspendedUntil;
 
   const parsedFiles = files.attachments
     ? Array.isArray(files.attachments)
@@ -248,6 +253,7 @@ async function parseRequestBody(req: NextApiRequest): Promise<ParsedBody> {
     type: rawType,
     notes: rawNotes,
     targetRank: rawTargetRank,
+    suspendedUntil: rawSuspendedUntil,
     attachments,
   };
 }
@@ -265,6 +271,8 @@ async function checkPermissionForType(
     termination: 'logbook_termination',
     rank_change: 'logbook_promotion',
     blacklist: 'logbook_blacklist',
+    strike: 'logbook_strike',
+    suspension: 'logbook_suspension',
   };
 
   const requiredPermission = permissionMap[type];
@@ -319,7 +327,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
     });
   }
 
-  const { type, notes, targetRank, attachments } = parsedBody;
+  const { type, notes, targetRank, suspendedUntil, attachments } = parsedBody;
   if (!type || !notes)
     return res.status(400).json({ success: false, error: 'Missing required fields' });
 
@@ -330,7 +338,9 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
     type !== 'demotion' &&
     type !== 'note' &&
     type !== 'rank_change' &&
-    type !== 'blacklist'
+    type !== 'blacklist' &&
+    type !== 'strike' &&
+    type !== 'suspension'
   )
     return res.status(400).json({ success: false, error: 'Invalid type' });
   const { uid, id } = req.query;
@@ -660,6 +670,43 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
           userId: targetUserId,
         },
       });
+    });
+
+    await Promise.all([
+      invalidateWorkspacePermissions(workspaceGroupId),
+      invalidatePermissions(userId, workspaceGroupId),
+      invalidateUserWorkspaceCaches(userId),
+    ]);
+  }
+
+  // Suspension does NOT remove the user from the workspace or touch their
+  // roles/departments (unlike termination) — that would just be undone by
+  // the next automatic role sync if their Roblox rank still maps to a
+  // configured role. Instead it stamps an expiry on their WorkspaceMember
+  // row; withPermissionCheck/withPermissionCheckSsr block ALL access
+  // (including admin) for as long as suspendedUntil is in the future, so
+  // they can't see confidential staff info while suspended, and access
+  // returns automatically once the date passes.
+  if (type === 'suspension') {
+    const parsedUntil = suspendedUntil ? new Date(suspendedUntil) : null;
+    if (!parsedUntil || Number.isNaN(parsedUntil.getTime()) || parsedUntil <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        error: 'A valid suspension end date in the future is required.',
+      });
+    }
+
+    await prisma.workspaceMember.update({
+      where: {
+        workspaceGroupId_userId: {
+          workspaceGroupId,
+          userId: BigInt(userId),
+        },
+      },
+      data: {
+        suspendedUntil: parsedUntil,
+        suspensionReason: notes,
+      },
     });
 
     await Promise.all([
