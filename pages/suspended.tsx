@@ -10,7 +10,7 @@ export default function Suspended() {
       <h1 className="text-xl font-semibold text-zinc-900 dark:text-white">You are suspended</h1>
       <p className="max-w-md text-sm text-zinc-500 dark:text-zinc-400">
         Your access to this workspace is temporarily suspended. It will be restored automatically
-        once the suspension period ends. Contact a workspace admin if you believe this is a
+        once the suspension period ends. Contact the Staffing Department if you believe this is a
         mistake.
       </p>
       <Link
