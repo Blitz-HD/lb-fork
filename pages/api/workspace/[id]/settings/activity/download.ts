@@ -29,9 +29,10 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
   let xml_string: string;
 
-  const isVercel = !!process.env.VERCEL_URL;
+  const filePath = path.join(process.cwd(), 'Orbit-activity.rbxmx');
+  const fileExistsLocally = fs.existsSync(filePath);
 
-  if (isVercel) {
+  if (!fileExistsLocally) {
     try {
       const response = await axios.get(
         'https://raw.githubusercontent.com/PlanetaryOrbit/orbit/refs/heads/main/Orbit-activity.rbxmx',
@@ -39,6 +40,8 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
           headers: {
             'User-Agent': `Orbit/${packageInfo.version}`,
           },
+          responseType: 'text',
+          transformResponse: [(data) => data],
         },
       );
       xml_string = response.data;
@@ -51,7 +54,6 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
   } else {
     try {
-      const filePath = path.join(process.cwd(), 'Orbit-activity.rbxmx');
       xml_string = fs.readFileSync(filePath, 'utf8');
     } catch (error) {
       console.error('Failed to read local XML file:', error);
