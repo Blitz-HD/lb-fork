@@ -98,6 +98,7 @@
     "postcss": "^8.5.33",
     "prisma": "^7.10.1",
     "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   },
   "resolutions": {
@@ -116,8 +117,7 @@
     "markdown-it": "14.3.3",
     "minimatch": "11.0.1",
     "postcss-selector-parser": "6.1.6",
-    "qs": "6.17.1",
-    "uuid": "11.1.1"
+    "qs": "6.17.1"
   },
   "packageManager": "pnpm@11.22.0",
   "allowScripts": {
