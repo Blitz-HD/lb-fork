@@ -34,7 +34,6 @@ import {
   IconTrash,
   IconKey,
   IconPalette,
-  IconMail,
 } from '@tabler/icons-react';
 import axios from 'axios';
 import clsx from 'clsx';
@@ -114,7 +113,6 @@ const Home: NextPage = () => {
 
   const instanceSettingsTabs = [
     { id: 'authentication', label: 'Authentication', icon: IconKey },
-    { id: 'email', label: 'Emails', icon: IconMail },
     { id: 'appearance', label: 'Appearance', icon: IconPalette },
     {
       id: 'workspaces',
