@@ -13,6 +13,11 @@ import {
   parseRobloxId,
 } from '@/utils/logbook';
 import { logAudit } from '@/utils/logs';
+import {
+  invalidatePermissions,
+  invalidateWorkspacePermissions,
+} from '@/utils/permissionsManager';
+import { invalidateUserWorkspaceCaches } from '@/utils/workspaceBans';
 import type { NextApiResponse } from 'next';
 
 const DEFAULT_LIMIT = 50;
@@ -95,7 +100,7 @@ async function createEntry(
   workspaceId: number,
   userId: bigint,
 ) {
-  const { type, text, adminId: rawAdminId } = req.body || {};
+  const { type, text, adminId: rawAdminId, suspendedUntil: rawSuspendedUntil } = req.body || {};
 
   if (!isLogbookCreateType(type))
     return res.status(400).json({
@@ -104,6 +109,19 @@ async function createEntry(
     });
   if (typeof text !== 'string' || !text.trim())
     return res.status(400).json({ success: false, error: 'text is required' });
+
+  let suspendedUntil: Date | null = null;
+  if (type === 'suspension') {
+    suspendedUntil =
+      typeof rawSuspendedUntil === 'string' || typeof rawSuspendedUntil === 'number'
+        ? new Date(rawSuspendedUntil)
+        : null;
+    if (!suspendedUntil || Number.isNaN(suspendedUntil.getTime()) || suspendedUntil <= new Date())
+      return res.status(400).json({
+        success: false,
+        error: 'suspendedUntil is required for suspension entries and must be a future date',
+      });
+  }
 
   const permission = LOGBOOK_CREATE_PERMISSIONS[type];
   if (!req.apiKey || !(await apiKeyHasPermission(req, workspaceId, permission)))
@@ -139,12 +157,29 @@ async function createEntry(
     include: logbookEntryInclude,
   });
 
+  if (type === 'suspension' && suspendedUntil) {
+    const numericUserId = Number(userId);
+    await prisma.workspaceMember.update({
+      where: { workspaceGroupId_userId: { workspaceGroupId: workspaceId, userId } },
+      data: { suspendedUntil, suspensionReason: text.trim() },
+    });
+
+    await Promise.all([
+      invalidateWorkspacePermissions(workspaceId),
+      invalidatePermissions(numericUserId, workspaceId),
+      invalidateUserWorkspaceCaches(numericUserId),
+    ]);
+  }
+
   await logAudit(workspaceId, req.apiKey.createdById, 'userbook.create', `userbook:${entry.id}`, {
     type,
     userId: userId.toString(),
     adminId: adminId.toString(),
     source: 'api',
     apiKeyId: req.apiKey.id,
+    ...(type === 'suspension' && suspendedUntil
+      ? { suspendedUntil: suspendedUntil.toISOString() }
+      : {}),
   });
 
   return res.status(201).json({ success: true, data: formatLogbookEntry(entry) });

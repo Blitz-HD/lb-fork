@@ -9,6 +9,9 @@ export const LOGBOOK_CREATE_PERMISSIONS = {
   promotion: 'logbook_promotion',
   demotion: 'logbook_demotion',
   termination: 'logbook_termination',
+  blacklist: 'logbook_blacklist',
+  strike: 'logbook_strike',
+  suspension: 'logbook_suspension',
 } as const;
 
 export type LogbookCreateType = keyof typeof LOGBOOK_CREATE_PERMISSIONS;
