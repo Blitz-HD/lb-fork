@@ -571,14 +571,14 @@ model documentFolder {
 }
 
 model userBook {
-  id               String    @id @unique @default(uuid()) @db.Uuid
+  id               String               @id @unique @default(uuid()) @db.Uuid
   userId           BigInt
   type             String
   reason           String
   adminId          BigInt
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  redacted         Boolean?  @default(false)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  redacted         Boolean?             @default(false)
   redactedBy       BigInt?
   redactedAt       DateTime?
   workspaceGroupId Int
@@ -586,9 +586,23 @@ model userBook {
   rankAfter        Int?
   rankNameBefore   String?
   rankNameAfter    String?
-  admin            user      @relation("bookAdmin", fields: [adminId], references: [userid])
-  user             user      @relation("bookUser", fields: [userId], references: [userid])
-  workspace        workspace @relation(fields: [workspaceGroupId], references: [groupId])
+  admin            user                 @relation("bookAdmin", fields: [adminId], references: [userid])
+  user             user                 @relation("bookUser", fields: [userId], references: [userid])
+  workspace        workspace            @relation(fields: [workspaceGroupId], references: [groupId])
+  attachments      userBookAttachment[]
+}
+
+model userBookAttachment {
+  id        String   @id @default(uuid()) @db.Uuid
+  entryId   String   @db.Uuid
+  name      String
+  mime      String
+  size      Int
+  filename  String // on-disk filename under logbookAttachmentsRoot
+  createdAt DateTime @default(now())
+  entry     userBook @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
 }
 
 model rank {

@@ -379,6 +379,10 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
           username: true,
         },
       },
+      attachments: {
+        select: { id: true, name: true, mime: true, size: true },
+        orderBy: { createdAt: 'asc' },
+      },
     },
     orderBy: {
       createdAt: 'desc',

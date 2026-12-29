@@ -22,11 +22,15 @@ export const LOGBOOK_TYPES: string[] = [...LOGBOOK_CREATE_TYPES, 'rank_change'];
 
 export const logbookEntryInclude = {
   admin: { select: { userid: true, username: true } },
+  attachments: {
+    select: { id: true, name: true, mime: true, size: true },
+    orderBy: { createdAt: 'asc' },
+  },
 } satisfies Prisma.userBookInclude;
 
 type LogbookEntry = Prisma.userBookGetPayload<{ include: typeof logbookEntryInclude }>;
 
-type LogbookAttachment = { name: string; mime: string; size: number; dataUrl: string };
+type LegacyLogbookAttachment = { name: string; mime: string; size: number; dataUrl: string };
 
 export function isLogbookCreateType(value: unknown): value is LogbookCreateType {
   return typeof value === 'string' && (LOGBOOK_CREATE_TYPES as string[]).includes(value);
@@ -40,7 +44,7 @@ export function parseRobloxId(value: unknown): bigint | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? BigInt(parsed) : null;
 }
 
-function parseReason(reason: string): { text: string; attachments: LogbookAttachment[] } {
+function parseReason(reason: string): { text: string; attachments: LegacyLogbookAttachment[] } {
   try {
     const parsed = JSON.parse(reason);
     if (parsed && typeof parsed === 'object' && typeof parsed.text === 'string') {
@@ -59,19 +63,29 @@ export function formatLogbookEntry(
   entry: LogbookEntry,
   { includeAttachmentData = false }: { includeAttachmentData?: boolean } = {},
 ) {
-  const { text, attachments } = parseReason(entry.reason);
+  const { text, attachments: legacyAttachments } = parseReason(entry.reason);
+
+  const storedAttachments = entry.attachments.map((att) => ({
+    id: att.id,
+    name: att.name,
+    mime: att.mime,
+    size: att.size,
+    url: `/api/workspace/${entry.workspaceGroupId}/userbook/${entry.userId}/${entry.id}/attachment/${att.id}`,
+  }));
+
+  const legacyFormatted = legacyAttachments.map(({ name, mime, size, dataUrl }) => ({
+    name,
+    mime,
+    size,
+    ...(includeAttachmentData && { dataUrl }),
+  }));
 
   return {
     id: entry.id,
     userId: Number(entry.userId),
     type: entry.type,
     text,
-    attachments: attachments.map(({ name, mime, size, dataUrl }) => ({
-      name,
-      mime,
-      size,
-      ...(includeAttachmentData && { dataUrl }),
-    })),
+    attachments: [...storedAttachments, ...legacyFormatted],
     admin: {
       userId: Number(entry.admin.userid),
       username: entry.admin.username,

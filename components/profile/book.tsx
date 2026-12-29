@@ -257,16 +257,21 @@ const Book: FC<Props> = ({
   };
 
   const parseEntryReason = (
-    rawReason: string,
+    entry: any,
   ): {
     text: string;
-    attachments: Array<{ name: string; mime: string; size: number; dataUrl: string }>;
+    attachments: Array<{ name: string; mime: string; size: number; dataUrl?: string; url?: string }>;
   } => {
+    const rawReason = entry?.reason ?? '';
+    let text = rawReason;
+    let legacyAttachments: Array<{ name: string; mime: string; size: number; dataUrl: string }> =
+      [];
+
     try {
       const parsed = JSON.parse(rawReason);
       if (parsed && typeof parsed === 'object') {
-        const textValue = typeof parsed.text === 'string' ? parsed.text : rawReason;
-        const parsedAttachments = Array.isArray(parsed.attachments)
+        text = typeof parsed.text === 'string' ? parsed.text : rawReason;
+        legacyAttachments = Array.isArray(parsed.attachments)
           ? parsed.attachments.filter(
               (a: any) =>
                 a &&
@@ -275,10 +280,21 @@ const Book: FC<Props> = ({
                 typeof a.dataUrl === 'string',
             )
           : [];
-        return { text: textValue, attachments: parsedAttachments };
       }
     } catch (_) {}
-    return { text: rawReason, attachments: [] };
+
+    const storedAttachments = Array.isArray(entry?.attachments)
+      ? entry.attachments.map((att: any) => ({
+          name: att.name,
+          mime: att.mime,
+          size: att.size,
+          url:
+            att.url ||
+            `/api/workspace/${router.query.id}/userbook/${router.query.uid}/${entry.id}/attachment/${att.id}`,
+        }))
+      : [];
+
+    return { text, attachments: [...storedAttachments, ...legacyAttachments] };
   };
 
   const getIcon = (type: string) => {
@@ -358,7 +374,7 @@ const Book: FC<Props> = ({
   };
 
   const editEntry = (entry: any) => {
-    const parsed = parseEntryReason(entry.reason);
+     const parsed = parseEntryReason(entry);
     setEditTarget(entry);
     setEditText(parsed.text);
     setShowEditModal(true);
@@ -826,7 +842,7 @@ const Book: FC<Props> = ({
               {localBook.map((entry: any) => {
                 const rankChangeText = getRankChangeText(entry);
                 const badge = entryBadge[entry.type] || entryBadge.note;
-                const parsedReason = parseEntryReason(entry.reason);
+                const parsedReason = parseEntryReason(entry); 
                 return (
                   <div
                     key={entry.id}
@@ -862,7 +878,7 @@ const Book: FC<Props> = ({
                             return (
                               <a
                                 key={`${entry.id}-${att.name}-${att.size}`}
-                                href={att.dataUrl}
+                                href={att.dataUrl || att.url}
                                 target='_blank'
                                 rel='noreferrer'
                                 className='inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 transition-colors'

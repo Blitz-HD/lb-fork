@@ -3,6 +3,7 @@ import fs from 'fs';
 import { AuthenticatedRequest, withAuth } from '@/lib/withAuth';
 import { getConfig } from '@/utils/configEngine';
 import prisma from '@/utils/database';
+import { saveLogbookAttachment } from '@/utils/logbookAttachments';
 import { logAudit } from '@/utils/logs';
 import {
   invalidatePermissions,
@@ -165,11 +166,12 @@ type ParsedBody = {
   notes?: string;
   targetRank?: string;
   suspendedUntil?: string;
+
   attachments: {
     name: string;
     mime: string;
     size: number;
-    dataUrl: string;
+    filepath: string;
   }[];
 };
 
@@ -238,14 +240,11 @@ async function parseRequestBody(req: NextApiRequest): Promise<ParsedBody> {
       throw new Error(`Each file must be under ${MAX_ATTACHMENT_SIZE / (1024 * 1024)}MB.`);
     }
 
-    const buffer = fs.readFileSync(file.filepath);
-    fs.unlinkSync(file.filepath);
-
     attachments.push({
       name: file.originalFilename || 'attachment',
       mime,
       size: file.size,
-      dataUrl: `data:${mime};base64,${buffer.toString('base64')}`,
+      filepath: file.filepath,
     });
   }
 
@@ -721,10 +720,10 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
       userId: BigInt(uid as string),
       type,
       workspaceGroupId: parseInt(id as string),
-      reason: JSON.stringify({
-        text: notes,
-        attachments,
-      }),
+      // Attachments are NEVER embedded here (see utils/logbookAttachments.ts
+      // for why): they're written to disk below and linked via the
+      // userBookAttachment relation instead.
+      reason: JSON.stringify({ text: notes }),
       adminId: BigInt(req.auth.userId),
       rankBefore,
       rankAfter,
@@ -735,6 +734,28 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse<Data>) {
       admin: true,
     },
   });
+
+  if (attachments.length > 0) {
+    for (const file of attachments) {
+      try {
+        const buffer = fs.readFileSync(file.filepath);
+        const stored = await saveLogbookAttachment(buffer, file.name, file.mime);
+        await prisma.userBookAttachment.create({
+          data: {
+            entryId: userbook.id,
+            name: stored.name,
+            mime: stored.mime,
+            size: stored.size,
+            filename: stored.filename,
+          },
+        });
+      } catch (attachmentError) {
+        console.error('Error saving logbook attachment:', attachmentError);
+      } finally {
+        fs.unlink(file.filepath, () => {});
+      }
+    }
+  }
 
   try {
     await logAudit(
