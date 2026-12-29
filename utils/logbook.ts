@@ -70,7 +70,7 @@ export function formatLogbookEntry(
     name: att.name,
     mime: att.mime,
     size: att.size,
-    url: `/api/workspace/${entry.workspaceGroupId}/userbook/${entry.userId}/${entry.id}/attachment/${att.id}`,
+    url: `/api/public/v1/workspace/${entry.workspaceGroupId}/member/${entry.userId}/logbook/${entry.id}/attachment/${att.id}`,
   }));
 
   const legacyFormatted = legacyAttachments.map(({ name, mime, size, dataUrl }) => ({
