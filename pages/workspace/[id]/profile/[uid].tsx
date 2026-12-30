@@ -13,7 +13,7 @@ import workspace from '@/layouts/workspace';
 import { pageWithLayout } from '@/layoutTypes';
 import { loginState } from '@/state';
 import prisma from '@/utils/database';
-import { withPermissionCheckSsr } from '@/utils/permissionsManager';
+import { withPermissionCheckSsr, getUserEffectivePermissions } from '@/utils/permissionsManager';
 import { getDisplayName, getUsername, getThumbnail } from '@/utils/userinfoEngine';
 import { Tab } from '@headlessui/react';
 import { ActivitySession, Quota } from '@prisma/client';
@@ -66,70 +66,33 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
   const membership = currentUser?.workspaceMemberships?.[0];
   const isAdmin = membership?.isAdmin || false;
 
-  const hasManagePermission =
-    isAdmin ||
-    (currentUser?.roles?.some((role) => role.permissions?.includes('view_member_profiles')) ??
-      false);
-  const hasManageMembersPermission =
-    isAdmin ||
-    (currentUser?.roles?.some((role) => role.permissions?.includes('edit_member_details')) ??
-      false);
-  const hasManageNoticesPermission =
-    isAdmin ||
-    (currentUser?.roles?.some((role) => role.permissions?.includes('manage_notices')) ?? false);
-  const hasApproveNoticesPermission =
-    isAdmin ||
-    (currentUser?.roles?.some((role) => role.permissions?.includes('approve_notices')) ?? false);
-  const hasRecordNoticesPermission =
-    isAdmin ||
-    (currentUser?.roles?.some((role) => role.permissions?.includes('record_notices')) ?? false);
-  const hasActivityAdjustmentsPermission =
-    isAdmin ||
-    (currentUser?.roles?.some((role) => role.permissions?.includes('activity_adjustments')) ??
-      false);
+  const workspaceId = parseInt(query.id as string);
+  const rolePermissions = currentUser?.roles?.flatMap((role) => role.permissions ?? []) ?? [];
+  const effectivePermissions = currentUserId
+    ? await getUserEffectivePermissions(currentUserId, workspaceId, rolePermissions)
+    : [];
+  const hasPerm = (permission: string) => isAdmin || effectivePermissions.includes(permission);
+
+  const hasManagePermission = hasPerm('view_member_profiles');
+  const hasManageMembersPermission = hasPerm('edit_member_details');
+  const hasManageNoticesPermission = hasPerm('manage_notices');
+  const hasApproveNoticesPermission = hasPerm('approve_notices');
+  const hasRecordNoticesPermission = hasPerm('record_notices');
+  const hasActivityAdjustmentsPermission = hasPerm('activity_adjustments');
 
   const logbookPermissions = {
-    view:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('view_logbook')) ?? false),
-    rank:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('rank_users')) ?? false),
-    note:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_note')) ?? false),
-    warning:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_warning')) ?? false),
-    promotion:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_promotion')) ??
-        false),
-    demotion:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_demotion')) ?? false),
-    termination:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_termination')) ??
-        false),
-    blacklist:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_blacklist')) ??
-        false),
-    strike:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_strike')) ??
-        false),
-    suspension:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_suspension')) ??
-        false),
-    redact:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_redact')) ?? false),
-    delete:
-      isAdmin ||
-      (currentUser?.roles?.some((role) => role.permissions?.includes('logbook_delete')) ?? false),
+    view: hasPerm('view_logbook'),
+    rank: hasPerm('rank_users'),
+    note: hasPerm('logbook_note'),
+    warning: hasPerm('logbook_warning'),
+    promotion: hasPerm('logbook_promotion'),
+    demotion: hasPerm('logbook_demotion'),
+    termination: hasPerm('logbook_termination'),
+    blacklist: hasPerm('logbook_blacklist'),
+    strike: hasPerm('logbook_strike'),
+    suspension: hasPerm('logbook_suspension'),
+    redact: hasPerm('logbook_redact'),
+    delete: hasPerm('logbook_delete'),
   };
 
   const hasAnyLogbookPermission = Object.values(logbookPermissions).some((p) => p);
@@ -378,10 +341,6 @@ export const getServerSideProps = withPermissionCheckSsr(async ({ query, req }) 
           userid: true,
           username: true,
         },
-      },
-      attachments: {
-        select: { id: true, name: true, mime: true, size: true },
-        orderBy: { createdAt: 'asc' },
       },
     },
     orderBy: {

@@ -40,11 +40,11 @@ export function invalidateWorkspacePermissions(workspaceId: number): void {
   }
 }
 
-async function getUserEffectivePermissions(
-  uid: bigint | number | string,
-  workspaceId: number,
-  rolePermissions: string[],
-): Promise<string[]> {
+export async function getUserEffectivePermissions(
+   uid: bigint | number | string,
+   workspaceId: number,
+   rolePermissions: string[],
+ ): Promise<string[]> {
   const deptMembers = await prisma.departmentMember.findMany({
     where: {
       workspaceGroupId: workspaceId,
